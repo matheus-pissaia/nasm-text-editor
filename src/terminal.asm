@@ -23,6 +23,10 @@ section .data
     ECHO        equ 8                   ; Echo
     IEXTEN      equ 32768               ; Extended input processing
 
+    ; Termios c_cc indexes
+    VTIME       equ 5
+    VMIN        equ 6
+
     clear_seq db 27, "[2J", 27, "[H"    ; Escape sequence to clear the terminal
     clear_seq_len equ $ - clear_seq     ; Length of the escape sequence
 
@@ -45,30 +49,34 @@ terminal_clear:
     ret
 
 terminal_enable_raw_mode:
-    ; 1. Get current terminal settings
+    ; Get current terminal settings
     mov rax, SYS_IOCTL
     mov rdi, STDIN
     mov rsi, TCGETS
     mov rdx, orig_termios
     syscall
 
-    ; 2. Copy original settings to raw_termios
+    ; Copy original settings to raw_termios
     mov rcx, termios_size
     mov rsi, orig_termios
     mov rdi, raw_termios
     rep movsb
 
-    ; 3. Disable termios input processing flags
+    ; Disable termios input processing flags
     mov eax, dword [raw_termios + termios.c_lflag]
     and eax, ~(ECHO | ICANON | IEXTEN | ISIG)
     mov dword [raw_termios + termios.c_lflag], eax
 
-    ; 4. Disable termios output processing flags
+    ; Disable termios output processing flags
     mov eax, dword [raw_termios + termios.c_oflag]
     and eax, ~(OPOST)
     mov dword [raw_termios + termios.c_oflag], eax
 
-    ; 5. Apply raw mode settings
+    ; Set VTIME and VMIN to 0
+    mov byte [raw_termios + termios.c_cc + VMIN], 0
+    mov byte [raw_termios + termios.c_cc + VTIME], 1
+
+    ; Apply raw mode settings
     mov rax, SYS_IOCTL
     mov rdi, STDIN
     mov rsi, TCSETS
