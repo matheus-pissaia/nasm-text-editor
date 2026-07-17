@@ -13,12 +13,15 @@ endstruc
 
 section .data
     ; ioctl target modes
-    TCGETS      equ 0x5401
-    TCSETS      equ 0x5402
+    TCGETS      equ 21505
+    TCSETS      equ 21506
 
     ; Local mode mask offsets
-    ICANON      equ 2
-    ECHO        equ 8
+    OPOST       equ 1                   ; Output processing
+    ISIG        equ 1                   ; Signal processing
+    ICANON      equ 2                   ; Canonical mode
+    ECHO        equ 8                   ; Echo
+    IEXTEN      equ 32768               ; Extended input processing
 
     clear_seq db 27, "[2J", 27, "[H"    ; Escape sequence to clear the terminal
     clear_seq_len equ $ - clear_seq     ; Length of the escape sequence
@@ -55,13 +58,17 @@ terminal_enable_raw_mode:
     mov rdi, raw_termios
     rep movsb
 
-    ; 3. Modify raw_termios to disable canonical mode and echo
+    ; 3. Disable termios input processing flags
     mov eax, dword [raw_termios + termios.c_lflag]
-    ; TODO also turn off output processing and other flags as needed
-    and eax, ~(ICANON | ECHO)
+    and eax, ~(ECHO | ICANON | IEXTEN | ISIG)
     mov dword [raw_termios + termios.c_lflag], eax
 
-    ; 4. Apply raw mode settings
+    ; 4. Disable termios output processing flags
+    mov eax, dword [raw_termios + termios.c_oflag]
+    and eax, ~(OPOST)
+    mov dword [raw_termios + termios.c_oflag], eax
+
+    ; 5. Apply raw mode settings
     mov rax, SYS_IOCTL
     mov rdi, STDIN
     mov rsi, TCSETS
