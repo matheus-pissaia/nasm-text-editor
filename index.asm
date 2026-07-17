@@ -20,8 +20,11 @@ section .data
     clear_seq db 27, "[2J", 27, "[H"    ; Escape sequence to clear the terminal
     clear_seq_len equ $ - clear_seq     ; Length of the escape sequence
 
-    message db "Hello, World!", 10      ; Message to display when escape is pressed
+    message db "Exiting program", 10    ; Message to display when escape is pressed
     message_len equ $ - message
+
+    ; Key codes
+    ESCAPE_KEY  equ 27
 
 struc termios
     .c_iflag resd 1
@@ -44,9 +47,21 @@ section .text
 
 _start:
     call .clear_terminal
-    call .print_hello_world
+    call .terminal_enable_raw_mode
+
+.input_loop:
+    call .read_key
+
+    cmp byte [character], ESCAPE_KEY
+    je .exit
+
+    call .print_character
+    jmp .input_loop
 
 .exit:
+    call .print_exiting_message
+    call .terminal_disable_raw_mode
+
     mov rax, SYS_EXIT           ; System call number for sys_exit
     xor rdi, rdi                ; Exit code 0
     syscall
@@ -60,11 +75,29 @@ _start:
 
     ret
 
-.print_hello_world:
+.print_exiting_message:
     mov rax, SYS_WRITE          ; System call number for sys_write
     mov rdi, 1                  ; File descriptor 1 (stdout)
     mov rsi, message            ; Pointer to the message
     mov rdx, message_len        ; Length of the message
+    syscall
+
+    ret
+
+.print_character:
+    mov rax, SYS_WRITE          ; System call number for sys_write
+    mov rdi, 1                  ; File descriptor 1 (stdout)
+    mov rsi, character          ; Pointer to the character buffer
+    mov rdx, 1                  ; Length of the character (1 byte)
+    syscall
+
+    ret
+
+.read_key:
+    mov rax, SYS_READ           ; System call number for sys_read
+    mov rdi, 0                  ; File descriptor 0 (stdin)
+    mov rsi, character          ; Buffer to store the character
+    mov rdx, 1                  ; Number of bytes to read
     syscall
 
     ret
