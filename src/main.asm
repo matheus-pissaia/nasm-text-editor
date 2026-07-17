@@ -1,9 +1,6 @@
 %include "include/system.asm"
 
 section .data
-    message db "Exiting program", 10    ; Message to display when escape is pressed
-    message_len equ $ - message
-
     ; Key codes
     ESCAPE_KEY  equ 27
 
@@ -31,21 +28,12 @@ _start:
     jmp .input_loop
 
 .exit:
-    call .print_exiting_message
     call terminal_disable_raw_mode
+    call terminal_clear
 
     mov rax, SYS_EXIT           ; System call number for sys_exit
     xor rdi, rdi                ; Exit code 0
     syscall
-
-.print_exiting_message:
-    mov rax, SYS_WRITE          ; System call number for sys_write
-    mov rdi, STDOUT             ; File descriptor 1 (stdout)
-    mov rsi, message            ; Pointer to the message
-    mov rdx, message_len        ; Length of the message
-    syscall
-
-    ret
 
 .print_character:
     mov rax, SYS_WRITE          ; System call number for sys_write
